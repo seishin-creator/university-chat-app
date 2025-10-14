@@ -91,7 +91,7 @@ export default function Chat() {
             .then(registration => {
                 console.log('✅ Service Worker registered successfully:', registration);
                 // 登録成功後、プッシュ購読を開始
-                if (VAPID_PUBLIC_KEY !== "YOUR_GENERATED_VAPID_PUBLIC_KEY_HERE") {
+                if (VAPID_PUBLIC_KEY !== "BDvSdGPU0jYDEx2K60qD8Kglp2VpBUddlS3GfeoxKpz4jDkUDoB_z2ADB9ku4_rr70eAwQ9jCE8feE8VRjeg8cs") {
                     subscribeUserToPush(registration);
                 } else {
                     console.warn("⚠️ VAPID公開鍵が設定されていません。プッシュ通知購読はスキップされます。");

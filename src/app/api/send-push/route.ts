@@ -7,7 +7,7 @@ import path from 'path';
 const VAPID_PUBLIC_KEY = "BDvSdGPU0jYDEx2K60qD8Kglp2VpBUddlS3GfeoxKpz4jDkUDoB_z2ADB9ku4_rr70eAwQ9jCE8feE8VRjeg8cs";
 const VAPID_PRIVATE_KEY = "9vYNeTAjxgh_4xue5aWsBT1pLfe3Gw4bO0IYfOO2uYE";
 // 送信元メールアドレス (Gmailアドレスなど)
-const VAPID_SUBJECT = 'mailto:your-email@example.com'; 
+const VAPID_SUBJECT = 'hikohiko1972@gmail.com'; 
 
 webpush.setVapidDetails(
     VAPID_SUBJECT,
