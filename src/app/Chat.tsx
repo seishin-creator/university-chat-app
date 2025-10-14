@@ -5,6 +5,28 @@ import { v4 as uuidv4 } from 'uuid';
 import { getRankedNewsWithPrefix } from '@/utils/getActiveNews';
 import { markNewsAsUsed, getNextNews } from '@/utils/newsTracker';
 
+// 🚨 【ステップ3】VAPID公開鍵を定義（実際のキーに置き換えてください）
+// このキーは、ステップ1で生成されたPublic Keyを使用します。
+const VAPID_PUBLIC_KEY = "BDvSdGPU0jYDEx2K60qD8Kglp2VpBUddlS3GfeoxKpz4jDkUDoB_z2ADB9ku4_rr70eAwQ9jCE8feE8VRjeg8cs"; 
+
+// Base64文字列をUint8Arrayに変換するユーティリティ関数
+// (PushManager.subscribeに必要)
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding)
+        .replace(/\-/g, '+')
+        .replace(/_/g, '/');
+
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+
+    for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+}
+
+
 const generateOrLoadSessionId = (): string => {
   if (typeof window === 'undefined') return '';
   let sid = localStorage.getItem('sessionId');
@@ -30,7 +52,56 @@ export default function Chat() {
   const sessionIdRef = useRef<string>(crypto.randomUUID());
   const sessionId = useMemo(() => generateOrLoadSessionId(), []);
 
+
+  // ★★★ 追加: プッシュ通知購読ロジック ★★★
+  const subscribeUserToPush = (registration: ServiceWorkerRegistration) => {
+      // ユーザーが通知を許可しているか確認
+      if (Notification.permission === 'denied') {
+          console.warn('Notification permission denied by user.');
+          return;
+      }
+      
+      const subscribeOptions = {
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      };
+
+      registration.pushManager.subscribe(subscribeOptions)
+          .then(function(pushSubscription) {
+              console.log('✅ Push Subscription Successful:', pushSubscription);
+              
+              // サーバーサイドAPIに購読情報を登録する
+              fetch('/api/register-subscription', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(pushSubscription)
+              });
+
+          })
+          .catch(error => {
+              console.error('❌ Push Subscription failed:', error);
+          });
+  }
+
+  // ★★★ Service Workerの登録と初期メッセージの表示 ★★★
   useEffect(() => {
+    // 🚨 【ステップ2.2】Service Workerの登録
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/service-worker.js')
+            .then(registration => {
+                console.log('✅ Service Worker registered successfully:', registration);
+                // 登録成功後、プッシュ購読を開始
+                if (VAPID_PUBLIC_KEY !== "YOUR_GENERATED_VAPID_PUBLIC_KEY_HERE") {
+                    subscribeUserToPush(registration);
+                } else {
+                    console.warn("⚠️ VAPID公開鍵が設定されていません。プッシュ通知購読はスキップされます。");
+                }
+            })
+            .catch(error => {
+                console.error('❌ Service Worker registration failed:', error);
+            });
+    }
+
     if (messages.length === 0) {
       console.log("🧪 初期useEffect実行された");
 
@@ -66,7 +137,7 @@ export default function Chat() {
       initialMessages.push(askName);
       setMessages(initialMessages);
     }
-  }, []);
+  }, []); // 依存配列が空のため、コンポーネントマウント時に一度だけ実行される
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -123,18 +194,6 @@ export default function Chat() {
       console.error("❌ 通信エラー:", err);
       setMessages([...updatedMessages, { role: 'assistant', content: 'エラーが発生しました。' }]);
     }
-
-    // ★★★ 修正箇所１：以下のBランクニュース取得・ログ出力処理を削除またはコメントアウト ★★★
-    // 理由：ここでニュースが消費（使用済みマーク）されるが、画面には表示されないため。
-    //        Bランクニュースの表示は insertRankBNews 関数に責務を統一する。
-    /*
-    const nextNews = getNextNews('B');
-    if (nextNews) {
-      console.log('🎯 挿入されたBランクニュース:', nextNews.id, nextNews.body);
-    } else {
-      console.log('😶 Bランクニュースなし');
-    }
-    */
   };
   
   const insertNewsByRank = (rank: 'A' | 'B' | 'both') => {
